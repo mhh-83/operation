@@ -532,6 +532,12 @@
             document.getElementById('feedbackBanner').classList.add('hidden');
         }
 
+        function updateSelectedButtons(buttons, selectedKey, activeClass, inactiveClass) {
+            Object.keys(buttons).forEach(key => {
+                buttons[key].className = key === selectedKey ? activeClass : inactiveClass;
+            });
+        }
+
         function updateScore(points) {
             state.score += points;
             state.correctCount += 1;
@@ -570,18 +576,13 @@
         // ==================== منطق بخش ۱: آزمایشگاه تقسیم و ارزش مکانی ====================
         function setVisPreset(preset) {
             state.visPreset = preset;
-            const btns = {
+            updateSelectedButtons({
                 small: document.getElementById('visPresetSmall'),
                 medium: document.getElementById('visPresetMedium'),
                 large: document.getElementById('visPresetLarge')
-            };
-            Object.keys(btns).forEach(k => {
-                if (k === preset) {
-                    btns[k].className = 'px-3 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-amber-500 text-black border border-amber-600 shadow-sm';
-                } else {
-                    btns[k].className = 'px-3 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-slate-100 text-black hover:bg-slate-200 border border-slate-300';
-                }
-            });
+            }, preset,
+                'px-3 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-amber-500 text-black border border-amber-600 shadow-sm',
+                'px-3 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-slate-100 text-black hover:bg-slate-200 border border-slate-300');
             initVisualQuestion();
         }
 
@@ -865,19 +866,14 @@
         // ==================== منطق بخش ۲: چالش تقسیم ====================
         function setDifficulty(level) {
             state.difficulty = level;
-            const btns = {
+            updateSelectedButtons({
                 '2digit': document.getElementById('diff2Btn'),
                 '3digit': document.getElementById('diff3Btn'),
                 '3by2digit': document.getElementById('diff3by2Btn'),
                 '4by2digit': document.getElementById('diff4by2Btn')
-            };
-            Object.keys(btns).forEach(k => {
-                if (k === level) {
-                    btns[k].className = 'px-3.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-sky-600 text-white shadow';
-                } else {
-                    btns[k].className = 'px-3.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-slate-100 text-slate-600 hover:bg-slate-200';
-                }
-            });
+            }, level,
+                'px-3.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-sky-600 text-white shadow',
+                'px-3.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-slate-100 text-slate-600 hover:bg-slate-200');
             generateChallengeQuestion();
         }
 
@@ -973,19 +969,14 @@
         // ==================== منطق بخش ۳: چالش ضرب ====================
         function setMultDifficulty(level) {
             state.multDifficulty = level;
-            const btns = {
+            updateSelectedButtons({
                 easy: document.getElementById('multDiffEasyBtn'),
                 medium: document.getElementById('multDiffMedBtn'),
                 hard: document.getElementById('multDiffHardBtn'),
                 super: document.getElementById('multDiffSuperBtn')
-            };
-            Object.keys(btns).forEach(k => {
-                if (k === level) {
-                    btns[k].className = 'px-3.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-purple-600 text-white shadow';
-                } else {
-                    btns[k].className = 'px-3.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-slate-100 text-slate-600 hover:bg-slate-200';
-                }
-            });
+            }, level,
+                'px-3.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-purple-600 text-white shadow',
+                'px-3.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-slate-100 text-slate-600 hover:bg-slate-200');
             generateMultiplyQuestion();
         }
 
@@ -1102,6 +1093,281 @@
                 document.getElementById('multHintContent').innerHTML = html;
             }
         }
+
+        function isIntegerInRange(value, min, max) {
+            return Number.isSafeInteger(value) && value >= min && value <= max;
+        }
+
+        function normalizeUnitCounts(value) {
+            if (!value || typeof value !== 'object') return null;
+            const counts = {};
+            for (const key of ['thousands', 'hundreds', 'tens', 'ones']) {
+                if (!isIntegerInRange(value[key], 0, 9999)) return null;
+                counts[key] = value[key];
+            }
+            return counts;
+        }
+
+        function isValidAnswerInput(value) {
+            return typeof value === 'string' && value.length <= 32 &&
+                /^-?\d*$/.test(value);
+        }
+
+        function normalizeGameData(data) {
+            if (!data || typeof data !== 'object' || data.schemaVersion !== 1 ||
+                !data.settings || typeof data.settings.soundEnabled !== 'boolean' ||
+                !data.progress || typeof data.progress !== 'object') {
+                return null;
+            }
+
+            const progress = data.progress;
+            const divisionRanges = {
+                '2digit': { dividendMin: 19, dividendMax: 98, divisorMin: 3, divisorMax: 9 },
+                '3digit': { dividendMin: 120, dividendMax: 969, divisorMin: 3, divisorMax: 9 },
+                '3by2digit': { dividendMin: 180, dividendMax: 929, divisorMin: 12, divisorMax: 36 },
+                '4by2digit': { dividendMin: 1250, dividendMax: 9049, divisorMin: 12, divisorMax: 46 }
+            };
+            const multiplyRanges = {
+                easy: { num1Min: 2, num1Max: 9, num2Min: 2, num2Max: 8 },
+                medium: { num1Min: 25, num1Max: 304, num2Min: 2, num2Max: 9 },
+                hard: { num1Min: 15, num1Max: 89, num2Min: 12, num2Max: 86 },
+                super: { num1Min: 125, num1Max: 874, num2Min: 12, num2Max: 86 }
+            };
+            const visualModes = ['visual', 'challenge', 'multiply'];
+            const visualPresets = ['small', 'medium', 'large'];
+            const visualPreset = progress.visPreset;
+            const difficulty = divisionRanges[progress.difficulty];
+            const multiplyDifficulty = multiplyRanges[progress.multDifficulty];
+            const visualPool = normalizeUnitCounts(progress.visPool);
+            const visualBaskets = Array.isArray(progress.visBaskets)
+                ? progress.visBaskets.map(normalizeUnitCounts)
+                : null;
+            const visualInputValues = [
+                progress.customDividendInput,
+                progress.customDivisorInput,
+                progress.visQuotientInput,
+                progress.visRemainderInput,
+                progress.chalQuotientInput,
+                progress.chalRemainderInput,
+                progress.multAnswerInput
+            ];
+
+            if (!visualModes.includes(progress.mode) ||
+                !isIntegerInRange(progress.score, 0, 1000000000) ||
+                !isIntegerInRange(progress.correctCount, 0, 1000000) ||
+                !visualPresets.includes(visualPreset) ||
+                !isIntegerInRange(progress.visDividend, 2, 9999) ||
+                !isIntegerInRange(progress.visDivisor, 2, 12) ||
+                !isIntegerInRange(progress.visThemeIndex, 0, visualThemes.length - 1) ||
+                !visualPool || !visualBaskets ||
+                visualBaskets.length !== progress.visDivisor ||
+                visualBaskets.some(basket => basket === null) ||
+                typeof progress.visSolved !== 'boolean' ||
+                !difficulty ||
+                !isIntegerInRange(progress.chalDividend, difficulty.dividendMin, difficulty.dividendMax) ||
+                !isIntegerInRange(progress.chalDivisor, difficulty.divisorMin, difficulty.divisorMax) ||
+                typeof progress.chalSolved !== 'boolean' ||
+                !multiplyDifficulty ||
+                !isIntegerInRange(progress.multNum1, multiplyDifficulty.num1Min, multiplyDifficulty.num1Max) ||
+                !isIntegerInRange(progress.multNum2, multiplyDifficulty.num2Min, multiplyDifficulty.num2Max) ||
+                typeof progress.multSolved !== 'boolean' ||
+                typeof progress.visualCustomOpen !== 'boolean' ||
+                typeof progress.stepHintVisible !== 'boolean' ||
+                typeof progress.multHintVisible !== 'boolean' ||
+                visualInputValues.some(value => !isValidAnswerInput(value)) ||
+                (progress.feedback !== null && (!progress.feedback ||
+                    typeof progress.feedback.visible !== 'boolean' ||
+                    typeof progress.feedback.success !== 'boolean' ||
+                    typeof progress.feedback.message !== 'string' ||
+                    progress.feedback.message.length > 1000))) {
+                return null;
+            }
+
+            const getTotal = counts =>
+                counts.thousands * 1000 + counts.hundreds * 100 +
+                counts.tens * 10 + counts.ones;
+            const visualTotal = getTotal(visualPool) +
+                visualBaskets.reduce((total, basket) => total + getTotal(basket), 0);
+            if (visualTotal !== progress.visDividend) return null;
+
+            return {
+                settings: { soundEnabled: data.settings.soundEnabled },
+                progress: {
+                    mode: progress.mode,
+                    score: progress.score,
+                    correctCount: progress.correctCount,
+                    visPreset: visualPreset,
+                    visDividend: progress.visDividend,
+                    visDivisor: progress.visDivisor,
+                    visTheme: visualThemes[progress.visThemeIndex],
+                    visPool: visualPool,
+                    visBaskets: visualBaskets,
+                    visSolved: progress.visSolved,
+                    difficulty: progress.difficulty,
+                    chalDividend: progress.chalDividend,
+                    chalDivisor: progress.chalDivisor,
+                    chalSolved: progress.chalSolved,
+                    multDifficulty: progress.multDifficulty,
+                    multNum1: progress.multNum1,
+                    multNum2: progress.multNum2,
+                    multSolved: progress.multSolved,
+                    customDividendInput: progress.customDividendInput,
+                    customDivisorInput: progress.customDivisorInput,
+                    visQuotientInput: progress.visQuotientInput,
+                    visRemainderInput: progress.visRemainderInput,
+                    chalQuotientInput: progress.chalQuotientInput,
+                    chalRemainderInput: progress.chalRemainderInput,
+                    multAnswerInput: progress.multAnswerInput,
+                    visualCustomOpen: progress.visualCustomOpen,
+                    stepHintVisible: progress.stepHintVisible,
+                    multHintVisible: progress.multHintVisible,
+                    feedback: progress.feedback
+                        ? { ...progress.feedback }
+                        : null
+                }
+            };
+        }
+
+        function saveGameData() {
+            const visThemeIndex = visualThemes.indexOf(state.visTheme);
+            if (visThemeIndex < 0) {
+                throw new Error('Cannot save an unrecognized visual theme.');
+            }
+
+            const feedbackBanner = document.getElementById('feedbackBanner');
+            const feedbackVisible = !feedbackBanner.classList.contains('hidden');
+            return {
+                schemaVersion: 1,
+                settings: { soundEnabled: state.soundEnabled },
+                progress: {
+                    mode: state.mode,
+                    score: state.score,
+                    correctCount: state.correctCount,
+                    visPreset: state.visPreset,
+                    visDividend: state.visDividend,
+                    visDivisor: state.visDivisor,
+                    visThemeIndex,
+                    visPool: { ...state.visPool },
+                    visBaskets: state.visBaskets.map(basket => ({ ...basket })),
+                    visSolved: state.visSolved,
+                    difficulty: state.difficulty,
+                    chalDividend: state.chalDividend,
+                    chalDivisor: state.chalDivisor,
+                    chalSolved: state.chalSolved,
+                    multDifficulty: state.multDifficulty,
+                    multNum1: state.multNum1,
+                    multNum2: state.multNum2,
+                    multSolved: state.multSolved,
+                    customDividendInput: document.getElementById('customDividendInput').value,
+                    customDivisorInput: document.getElementById('customDivisorInput').value,
+                    visQuotientInput: document.getElementById('visQuotientInput').value,
+                    visRemainderInput: document.getElementById('visRemainderInput').value,
+                    chalQuotientInput: document.getElementById('chalQuotientInput').value,
+                    chalRemainderInput: document.getElementById('chalRemainderInput').value,
+                    multAnswerInput: document.getElementById('multAnswerInput').value,
+                    visualCustomOpen: !document.getElementById('customVisBox').classList.contains('hidden'),
+                    stepHintVisible: !document.getElementById('stepHintBox').classList.contains('hidden'),
+                    multHintVisible: !document.getElementById('multHintBox').classList.contains('hidden'),
+                    feedback: {
+                        visible: feedbackVisible,
+                        success: feedbackVisible && feedbackBanner.classList.contains('bg-emerald-100'),
+                        message: feedbackVisible ? feedbackBanner.textContent : ''
+                    }
+                }
+            };
+        }
+
+        function restoreSavedFeedback(feedback) {
+            const banner = document.getElementById('feedbackBanner');
+            banner.classList.add('hidden');
+            banner.classList.remove(
+                'bg-emerald-100', 'border-emerald-500', 'text-emerald-950',
+                'bg-rose-100', 'border-rose-500', 'text-rose-950', 'animate-shake'
+            );
+            banner.textContent = '';
+            if (!feedback || !feedback.visible) return;
+
+            banner.textContent = feedback.message;
+            banner.classList.remove('hidden');
+            if (feedback.success) {
+                banner.classList.add('bg-emerald-100', 'border-emerald-500', 'text-emerald-950');
+            } else {
+                banner.classList.add('bg-rose-100', 'border-rose-500', 'text-rose-950', 'animate-shake');
+            }
+        }
+
+        function loadGameData(data) {
+            const saved = normalizeGameData(data);
+            if (!saved) {
+                console.warn('Ignoring invalid saved game data.');
+                return;
+            }
+
+            Object.assign(state, saved.progress);
+            state.soundEnabled = saved.settings.soundEnabled;
+
+            switchMode(state.mode);
+            updateSelectedButtons({
+                small: document.getElementById('visPresetSmall'),
+                medium: document.getElementById('visPresetMedium'),
+                large: document.getElementById('visPresetLarge')
+            }, state.visPreset,
+                'px-3 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-amber-500 text-black border border-amber-600 shadow-sm',
+                'px-3 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-slate-100 text-black hover:bg-slate-200 border border-slate-300');
+            updateSelectedButtons({
+                '2digit': document.getElementById('diff2Btn'),
+                '3digit': document.getElementById('diff3Btn'),
+                '3by2digit': document.getElementById('diff3by2Btn'),
+                '4by2digit': document.getElementById('diff4by2Btn')
+            }, state.difficulty,
+                'px-3.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-sky-600 text-white shadow',
+                'px-3.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-slate-100 text-slate-600 hover:bg-slate-200');
+            updateSelectedButtons({
+                easy: document.getElementById('multDiffEasyBtn'),
+                medium: document.getElementById('multDiffMedBtn'),
+                hard: document.getElementById('multDiffHardBtn'),
+                super: document.getElementById('multDiffSuperBtn')
+            }, state.multDifficulty,
+                'px-3.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-purple-600 text-white shadow',
+                'px-3.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm bg-slate-100 text-slate-600 hover:bg-slate-200');
+
+            document.getElementById('soundToggleBtn').textContent = state.soundEnabled ? '🔊' : '🔇';
+            document.getElementById('scoreDisplay').textContent = toPersianDigits(state.score);
+            document.getElementById('streakDisplay').textContent = toPersianDigits(state.correctCount);
+            document.getElementById('progressBar').style.width =
+                `${Math.min(100, 10 + state.correctCount * 10)}%`;
+
+            document.getElementById('visualStoryText').innerHTML =
+                `می‌خواهیم <span class="underline decoration-amber-500 decoration-4 math-num">${toPersianDigits(state.visDividend)}</span> ${state.visTheme.name} را به طور مساوی در <span class="underline decoration-sky-500 decoration-4 math-num">${toPersianDigits(state.visDivisor)}</span> سبد تقسیم کنیم.`;
+            document.getElementById('visDividendLabel').textContent = toPersianDigits(state.visDividend);
+            document.getElementById('visDivisorLabel').textContent = toPersianDigits(state.visDivisor);
+            document.getElementById('customVisBox').classList.toggle('hidden', !saved.progress.visualCustomOpen);
+            document.getElementById('customDividendInput').value = saved.progress.customDividendInput;
+            document.getElementById('customDivisorInput').value = saved.progress.customDivisorInput;
+            document.getElementById('visQuotientInput').value = saved.progress.visQuotientInput;
+            document.getElementById('visRemainderInput').value = saved.progress.visRemainderInput;
+            renderVisualLab();
+
+            document.getElementById('chalDividend').textContent = toPersianDigits(state.chalDividend);
+            document.getElementById('chalDivisor').textContent = toPersianDigits(state.chalDivisor);
+            document.getElementById('reminderRuleDivisor').textContent = toPersianDigits(state.chalDivisor);
+            document.getElementById('chalQuotientInput').value = saved.progress.chalQuotientInput;
+            document.getElementById('chalRemainderInput').value = saved.progress.chalRemainderInput;
+            document.getElementById('stepHintBox').classList.add('hidden');
+            if (saved.progress.stepHintVisible) toggleStepByStepHint();
+
+            document.getElementById('multNum1').textContent = toPersianDigits(state.multNum1);
+            document.getElementById('multNum2').textContent = toPersianDigits(state.multNum2);
+            document.getElementById('multAnswerInput').value = saved.progress.multAnswerInput;
+            renderMultiplyVisual();
+            document.getElementById('multHintBox').classList.add('hidden');
+            if (saved.progress.multHintVisible) toggleMultiplyHint();
+
+            restoreSavedFeedback(saved.progress.feedback);
+        }
+
+        window.saveGameData = saveGameData;
+        window.loadGameData = loadGameData;
 
         // ==================== شروع اولیه بازی پس از بارگذاری صفحه ====================
         window.onload = function () {
